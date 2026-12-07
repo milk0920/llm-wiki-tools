@@ -1,0 +1,27 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Wiki：更新連結並檢查",
+      "type": "shell",
+      "command": "python3 tools/wiki_links.py && python3 tools/wiki_links.py --check",
+      "windows": { "command": "python tools/wiki_links.py; if ($?) { python tools/wiki_links.py --check }" },
+      "problemMatcher": [],
+      "group": { "kind": "build", "isDefault": true }
+    },
+    {
+      "label": "Wiki：匯出 HTML（到上一層的 llm-wiki-html 資料夾）",
+      "type": "shell",
+      "command": "python3 tools/wiki_links.py --export-html ../llm-wiki-html",
+      "windows": { "command": "python tools/wiki_links.py --export-html ../llm-wiki-html" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Wiki：試算 [[ ]] 轉換（不改檔）",
+      "type": "shell",
+      "command": "python3 tools/convert_wikilinks.py",
+      "windows": { "command": "python tools/convert_wikilinks.py" },
+      "problemMatcher": []
+    }
+  ]
+}

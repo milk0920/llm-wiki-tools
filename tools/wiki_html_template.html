@@ -1,0 +1,835 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM Wiki</title>
+<!-- 由 tools/wiki_links.py --export-html 產生的唯讀副本；要改內容請改 repo 再重新匯出。 -->
+<style>
+:root {
+  --bg: #ffffff; --bg2: #f6f6f6; --bg3: #ececec; --border: #e0e0e0;
+  --text: #222222; --muted: #6b6b6b; --faint: #a0a0a0;
+  --accent: #7c5cff; --accent-soft: rgba(124,92,255,.12);
+  --link: #6a4fe0; --hl: rgba(255,208,0,.45);
+  --node: #9a9a9a; --line: rgba(0,0,0,.16); --graph-bg: #ffffff; --label: #333333;
+  --shadow: 0 6px 24px rgba(0,0,0,.14);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1e1e1e; --bg2: #262626; --bg3: #303030; --border: #363636;
+    --text: #dcddde; --muted: #999999; --faint: #666666;
+    --accent: #8a70ff; --accent-soft: rgba(138,112,255,.18);
+    --link: #a493ff; --hl: rgba(255,208,0,.35);
+    --node: #8c8c8c; --line: rgba(255,255,255,.16); --graph-bg: #1e1e1e; --label: #dcddde;
+    --shadow: 0 6px 24px rgba(0,0,0,.5);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1e1e1e; --bg2: #262626; --bg3: #303030; --border: #363636;
+  --text: #dcddde; --muted: #999999; --faint: #666666;
+  --accent: #8a70ff; --accent-soft: rgba(138,112,255,.18);
+  --link: #a493ff; --hl: rgba(255,208,0,.35);
+  --node: #8c8c8c; --line: rgba(255,255,255,.16); --graph-bg: #1e1e1e; --label: #dcddde;
+  --shadow: 0 6px 24px rgba(0,0,0,.5);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--text); font: 15px/1.6 -apple-system, "Segoe UI", "PingFang TC", "Microsoft JhengHei", "Noto Sans CJK TC", sans-serif; overflow: hidden; }
+button { font: inherit; color: inherit; }
+.app { display: grid; grid-template-columns: 44px var(--left-w, 260px) 1fr var(--right-w, 330px); height: 100%; }
+.app.left-collapsed { --left-w: 0px; }
+.app.right-collapsed { --right-w: 0px; }
+.app.left-collapsed .side.left, .app.right-collapsed .side.right { visibility: hidden; border: 0; }
+.ribbon { background: var(--bg2); border-right: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 8px; }
+.icon-btn { width: 30px; height: 30px; border: 0; background: transparent; border-radius: 6px; display: grid; place-items: center; cursor: pointer; color: var(--muted); }
+@media (pointer: coarse) { .icon-btn { width: 38px; height: 38px; } .ribbon { gap: 6px; } }
+.icon-btn:hover { background: var(--bg3); color: var(--text); }
+.icon-btn:disabled { opacity: .35; cursor: default; background: transparent; }
+.icon-btn.active { color: var(--accent); }
+.icon-btn svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.side { background: var(--bg2); border-right: 1px solid var(--border); overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+.side.right { border-right: 0; border-left: 1px solid var(--border); }
+.side-tabs { display: flex; gap: 2px; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.side-tabs button { border: 0; background: transparent; padding: 4px 10px; border-radius: 6px; cursor: pointer; color: var(--muted); font-size: 13px; }
+.side-tabs button.on { background: var(--bg3); color: var(--text); }
+.side-tabs .side-close { margin-left: auto; width: 28px; height: 28px; padding: 0; }
+.scrim { display: none; }
+.pane { overflow: auto; flex: 1; min-height: 0; padding: 6px 6px 16px; }
+.tree-folder > .row, .tree-file { display: flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 5px; cursor: pointer; font-size: 13.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tree-folder > .row:hover, .tree-file:hover { background: var(--bg3); color: var(--text); }
+.tree-file.active { background: var(--accent-soft); color: var(--text); }
+.tree-folder > .kids { padding-left: 14px; margin-left: 9px; border-left: 1px solid var(--border); }
+.tree-folder.closed > .kids { display: none; }
+.chev { width: 12px; display: inline-block; transition: transform .12s; font-size: 10px; color: var(--faint); }
+.tree-folder.closed .chev { transform: rotate(-90deg); }
+.search-box { width: 100%; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; font-size: 13.5px; outline: none; }
+.search-box:focus { border-color: var(--accent); }
+.result-file { margin-top: 10px; font-size: 13.5px; font-weight: 600; cursor: pointer; padding: 0 4px; }
+.result-line { font-size: 12.5px; color: var(--muted); padding: 3px 8px; margin: 2px 0; border-radius: 5px; cursor: pointer; word-break: break-word; }
+.result-line:hover, .result-file:hover { background: var(--bg3); }
+mark { background: var(--hl); color: inherit; border-radius: 2px; }
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); }
+.view-header { display: flex; align-items: center; gap: 4px; height: 40px; padding: 0 8px; border-bottom: 1px solid var(--border); flex: none; }
+.crumbs { flex: 1; text-align: center; font-size: 13.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crumbs b { color: var(--text); font-weight: 500; }
+.view { flex: 1; min-height: 0; overflow: auto; position: relative; }
+.note { max-width: 760px; margin: 0 auto; padding: 28px 32px 120px; }
+.note h1 { font-size: 1.9em; line-height: 1.25; margin: .2em 0 .6em; }
+.note h2 { font-size: 1.45em; margin: 1.4em 0 .5em; }
+.note h3 { font-size: 1.2em; margin: 1.2em 0 .4em; }
+.note p { margin: .6em 0; }
+.note ul, .note ol { padding-left: 1.5em; margin: .4em 0; }
+.note li { margin: .15em 0; }
+.note code { background: var(--bg3); padding: .1em .35em; border-radius: 4px; font-size: .88em; }
+.note pre { background: var(--bg2); padding: 12px 14px; border-radius: 8px; overflow: auto; }
+.note pre code { background: none; padding: 0; }
+.note blockquote { margin: .8em 0; padding: .1em 1em; border-left: 3px solid var(--accent); color: var(--muted); }
+.note hr { border: 0; border-top: 1px solid var(--border); margin: 1.6em 0; }
+.table-wrap { overflow-x: auto; margin: .8em 0; }
+.note table { border-collapse: collapse; font-size: .93em; }
+.note th, .note td { border: 1px solid var(--border); padding: 5px 10px; text-align: left; vertical-align: top; }
+.note th { background: var(--bg2); }
+a.internal-link { color: var(--link); text-decoration: none; cursor: pointer; }
+a.internal-link:hover { text-decoration: underline; }
+a.internal-link.hl { background: var(--hl); border-radius: 3px; }
+a.external-link { color: var(--link); }
+a.external-link::after { content: "↗"; font-size: .75em; margin-left: 1px; }
+.outside-link { color: var(--muted); border-bottom: 1px dashed var(--faint); cursor: help; }
+.build-info { order: 9; font-size: 12px; color: var(--faint); padding: 6px 12px 10px; border-top: 1px solid var(--border); line-height: 1.5; }
+.build-info:empty { display: none; }
+.readonly-tag { white-space: nowrap;  font-size: 11px; color: var(--faint); border: 1px solid var(--border); padding: 1px 6px; border-radius: 10px; }
+.bl-count { font-size: 12px; color: var(--muted); margin: 6px 6px 2px; display: flex; justify-content: space-between; }
+.bl-file { margin: 4px 2px; }
+.bl-file > .row { display: flex; gap: 4px; align-items: center; font-size: 13px; font-weight: 600; padding: 3px 6px; border-radius: 5px; cursor: pointer; }
+.bl-file > .row:hover { background: var(--bg3); }
+.bl-file.closed .ctx { display: none; }
+.bl-file.closed .chev { transform: rotate(-90deg); }
+.ctx { font-size: 12.5px; color: var(--muted); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; margin: 3px 4px 6px 18px; word-break: break-word; cursor: pointer; }
+.ctx:hover { border-color: var(--faint); }
+.outline-item { font-size: 13px; padding: 2px 8px; border-radius: 5px; cursor: pointer; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.outline-item:hover { background: var(--bg3); color: var(--text); }
+.right-split { display: flex; flex-direction: column; height: 100%; }
+.right-top { flex: 1 1 50%; min-height: 0; display: flex; flex-direction: column; }
+.right-bottom { flex: 1 1 50%; min-height: 160px; border-top: 1px solid var(--border); display: flex; flex-direction: column; }
+.panel-title { font-size: 12px; color: var(--muted); padding: 6px 10px; display: flex; align-items: center; gap: 6px; }
+.panel-title span { flex: 1; }
+.graph-host { position: relative; flex: 1; min-height: 0; background: var(--graph-bg); overflow: hidden; }
+.graph-host canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+.graph-gear { position: absolute; top: 8px; right: 8px; z-index: 3; }
+.graph-controls { position: absolute; top: 8px; right: 8px; z-index: 4; width: 250px; max-height: calc(100% - 16px); overflow: auto; background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); font-size: 13px; }
+.graph-controls[hidden] { display: none; }
+.legend { position: absolute; left: 10px; bottom: 10px; z-index: 3; display: flex; flex-wrap: wrap; gap: 6px; max-width: calc(100% - 20px); }
+.legend button { display: flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--bg2); border-radius: 14px; padding: 3px 10px; font-size: 12.5px; cursor: pointer; color: var(--text); }
+.legend button i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.legend button small { color: var(--muted); }
+.legend button.dim { opacity: .45; }
+.seg { display: flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; background: var(--bg); padding: 3px 10px; font-size: 12px; cursor: pointer; color: var(--muted); }
+.seg button.on { background: var(--accent); color: #fff; }
+.gc-head { display: flex; justify-content: flex-end; gap: 2px; padding: 4px 4px 0; }
+.gc-sec > .gc-title { display: flex; align-items: center; gap: 6px; padding: 6px 10px; cursor: pointer; font-weight: 600; }
+.gc-sec.closed > .gc-body { display: none; }
+.gc-sec.closed .chev { transform: rotate(-90deg); }
+.gc-body { padding: 2px 12px 10px; display: flex; flex-direction: column; gap: 8px; }
+.gc-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.gc-row input[type=range] { width: 120px; accent-color: var(--accent); }
+.toggle { position: relative; width: 34px; height: 18px; flex: none; }
+.toggle input { opacity: 0; width: 0; height: 0; }
+.toggle span { position: absolute; inset: 0; background: var(--bg3); border-radius: 9px; cursor: pointer; transition: .15s; border: 1px solid var(--border); }
+.toggle span::before { content: ""; position: absolute; width: 12px; height: 12px; left: 2px; top: 2px; background: var(--muted); border-radius: 50%; transition: .15s; }
+.toggle input:checked + span { background: var(--accent); border-color: var(--accent); }
+.toggle input:checked + span::before { transform: translateX(16px); background: #fff; }
+.group-row { display: flex; gap: 6px; align-items: center; }
+.group-row input[type=text] { flex: 1; min-width: 0; padding: 3px 7px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg); color: var(--text); font: inherit; font-size: 12px; }
+.group-row input[type=color] { width: 24px; height: 24px; border: 0; padding: 0; background: none; cursor: pointer; }
+.btn { border: 1px solid var(--border); background: var(--bg); padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 12.5px; }
+.btn:hover { border-color: var(--accent); }
+.modal-back { position: fixed; inset: 0; background: rgba(0,0,0,.3); z-index: 50; display: flex; justify-content: center; align-items: flex-start; padding-top: 12vh; }
+.modal-back[hidden] { display: none; }
+.switcher { width: min(620px, calc(100vw - 32px)); background: var(--bg); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow); overflow: hidden; }
+.switcher input { width: 100%; border: 0; border-bottom: 1px solid var(--border); padding: 12px 16px; font: inherit; font-size: 16px; background: var(--bg); color: var(--text); outline: none; }
+.switcher .items { max-height: 50vh; overflow: auto; padding: 6px; }
+.switcher .it { padding: 6px 10px; border-radius: 6px; cursor: pointer; }
+.switcher .it.sel { background: var(--accent-soft); }
+.switcher .it small { color: var(--muted); margin-left: 8px; }
+.switcher .hint { font-size: 12px; color: var(--muted); padding: 6px 14px; border-top: 1px solid var(--border); }
+.popover { position: fixed; z-index: 40; width: min(460px, calc(100vw - 24px)); max-height: 360px; overflow: auto; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); }
+.popover .note { padding: 6px 18px 18px; font-size: 13.5px; }
+.empty { color: var(--faint); font-size: 13px; padding: 10px; }
+@media (max-width: 900px) {
+  .app { grid-template-columns: 44px 0 1fr 0; }
+  .app:not(.show-left) .side.left, .app:not(.show-right) .side.right { visibility: hidden; border: 0; }
+  .app.show-left .side.left, .app.show-right .side.right { visibility: visible; position: fixed; top: 0; bottom: 0; width: min(320px, 86vw); z-index: 30; box-shadow: var(--shadow); }
+  .app.show-left .side.left { left: 44px; }
+  .app.show-right .side.right { right: 0; }
+  .app.show-left .scrim, .app.show-right .scrim { display: block; position: fixed; inset: 0; z-index: 25; background: rgba(0,0,0,.35); }
+  .note { padding: 18px 16px 100px; }
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <nav class="ribbon">
+    <button class="icon-btn" id="rb-left" title="展開或收合左側欄"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
+    <button class="icon-btn" id="rb-switch" title="快速切換（Ctrl/⌘+O）"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></button>
+    <button class="icon-btn" id="rb-graph" title="開啟關係圖（Ctrl/⌘+G）"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.4"/><circle cx="18" cy="8" r="2.4"/><circle cx="9" cy="18" r="2.4"/><path d="M8 7l8 1M7 8l1.5 7.6M16.4 9.7 10.6 16.3"/></svg></button>
+    <button class="icon-btn" id="rb-theme" title="切換深色／淺色"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button>
+  </nav>
+  <aside class="side left">
+    <div class="side-tabs"><button data-tab="files" class="on">檔案</button><button data-tab="search">搜尋</button><button class="icon-btn side-close" data-close="left" title="收合左側欄"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="pane" id="files"></div>
+    <div class="build-info" id="build-info"></div>
+    <div class="pane" id="search" hidden><input class="search-box" id="search-input" placeholder="搜尋全部頁面…"><div id="search-results"></div></div>
+  </aside>
+  <main class="main">
+    <div class="view-header">
+      <button class="icon-btn" id="nav-back" title="上一頁（Alt+←）"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="icon-btn" id="nav-fwd" title="下一頁（Alt+→）"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      <div class="crumbs" id="crumbs"></div>
+      <span class="readonly-tag" id="build-tag">唯讀</span>
+      <button class="icon-btn" id="hd-right" title="展開或收合右側欄"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></button>
+    </div>
+    <div class="view" id="view"></div>
+  </main>
+  <div class="scrim" id="scrim"></div>
+  <aside class="side right">
+    <div class="right-split">
+      <div class="right-top">
+        <div class="side-tabs"><button data-rtab="backlinks" class="on">反向連結</button><button data-rtab="outgoing">連出</button><button data-rtab="outline">大綱</button><button class="icon-btn side-close" data-close="right" title="收合右側欄"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+        <div class="pane" id="rpane"></div>
+      </div>
+      <div class="right-bottom">
+        <div class="panel-title"><span id="local-title">局部關係圖</span></div>
+        <div class="graph-host" id="local-host"></div>
+      </div>
+    </div>
+  </aside>
+</div>
+<div class="modal-back" id="switcher" hidden>
+  <div class="switcher"><input id="sw-input" placeholder="輸入頁面名稱…"><div class="items" id="sw-items"></div><div class="hint">↑↓ 選擇　Enter 開啟　Esc 關閉</div></div>
+</div>
+<script>
+"use strict";
+const DATA = /*__WIKI_DATA__*/null;
+const COARSE = window.matchMedia("(pointer: coarse)").matches;  // 觸控螢幕
+const PAGES = DATA.pages;
+const PATHS = Object.keys(PAGES).sort();
+const HOME = PAGES["overview.md"] ? "overview.md" : (PAGES["index.md"] ? "index.md" : PATHS[0]);
+const $ = (s, r) => (r || document).querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("llmwiki:" + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem("llmwiki:" + k, JSON.stringify(v)); } catch (e) { /* 私密視窗等情況，忽略 */ } }
+};
+const baseName = p => p.split("/").pop().replace(/\.md$/, "");
+const ENTRY = new Set(["index.md", "log.md", "overview.md"]);
+const THEMES = DATA.themes || [];
+const THEME_COLORS = ["#2e86de", "#e67e22", "#27ae60", "#c0392b", "#8e44ad", "#16a085", "#d4a017", "#e84393"];
+const themeColor = t => { const i = THEMES.indexOf(t); return i < 0 ? null : THEME_COLORS[i % THEME_COLORS.length]; };
+
+// ---------- 連結結構 ----------
+const OUT = {}, IN = {};
+PATHS.forEach(p => { OUT[p] = new Set(); IN[p] = new Set(); });
+PATHS.forEach(p => PAGES[p].links.forEach(t => { if (PAGES[t]) { OUT[p].add(t); IN[t].add(p); } }));
+
+// ---------- 分組查詢（和 Obsidian 的寫法相同：path:、file:、OR、path:/正規式/） ----------
+function matchQuery(q, path) {
+  q = (q || "").trim();
+  if (!q) return false;
+  return q.split(/\s+OR\s+/).some(term => {
+    term = term.trim();
+    let neg = false;
+    if (term.startsWith("-")) { neg = true; term = term.slice(1); }
+    let ok;
+    const m = term.match(/^(path|file):(.*)$/);
+    if (m) {
+      let v = m[2].replace(/^"|"$/g, "");
+      const target = m[1] === "path" ? path : path.split("/").pop();
+      const re = v.match(/^\/(.*)\/([a-z]*)$/);
+      if (re) { try { ok = new RegExp(re[1], re[2]).test(target); } catch (e) { ok = false; } }
+      else ok = target.toLowerCase().includes(v.toLowerCase());
+    } else {
+      const t = term.toLowerCase();
+      ok = path.toLowerCase().includes(t) || (PAGES[path] && PAGES[path].title.toLowerCase().includes(t));
+    }
+    return neg ? !ok : ok;
+  });
+}
+
+// ---------- 關係圖（全域與局部共用） ----------
+const DEFAULTS = {
+  search: "", showOrphans: true, groups: DATA.groups.map(g => ({query: g.query, color: g.color})),
+  showArrow: false, textFade: 0, nodeSize: 1, lineSize: 1,
+  center: 0.52, repel: 10, linkStrength: 1, linkDistance: 250,
+  depth: 1, incoming: true, outgoing: true, neighbor: false,
+  colorBy: "theme", showEntry: false, clusters: true,
+  open: {filters: true, groups: true, display: false, forces: false}
+};
+function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+
+class Graph {
+  constructor(host, opts) {
+    this.host = host; this.local = !!opts.local; this.onOpen = opts.onOpen;
+    this.key = this.local ? "graph-local" : "graph-global";
+    const base = JSON.parse(JSON.stringify(DEFAULTS));
+    if (this.local) { base.clusters = false; base.showEntry = true; }
+    this.base = base; this.focusTheme = null;
+    this.s = Object.assign({}, JSON.parse(JSON.stringify(base)), store.get(this.key, {}));
+    if (!Array.isArray(this.s.groups)) this.s.groups = JSON.parse(JSON.stringify(DEFAULTS.groups));
+    this.canvas = document.createElement("canvas"); host.appendChild(this.canvas);
+    this.ctx = this.canvas.getContext("2d");
+    this.view = {k: this.local ? 0.9 : 0.7, x: 0, y: 0};
+    this.nodes = []; this.edges = []; this.byId = new Map(); this.focus = null;
+    this.hover = null; this.drag = null; this.alpha = 1; this.running = false; this.autoFit = true;
+    this.pointers = new Map();
+    this.buildControls();
+    this.bind();
+    new ResizeObserver(() => this.resize()).observe(host);
+    this.resize();
+  }
+  save() { store.set(this.key, this.s); }
+  setFocus(path) { this.focus = path; this.autoFit = true; this.rebuild(true); }
+  visible(path) {
+    if (!this.s.showEntry && ENTRY.has(path) && path !== this.focus) return false;
+    if (this.s.search && !matchQuery(this.s.search, path)) return false;
+    return true;
+  }
+  rebuild(keepPos) {
+    const old = new Map(this.nodes.map(n => [n.id, n]));
+    let ids = new Set(), edges = [];
+    if (this.local) {
+      if (!this.focus) { this.nodes = []; this.edges = []; this.kick(); return; }
+      ids.add(this.focus);
+      let frontier = [this.focus];
+      const seen = new Set(edges.map(e => e.join("|")));
+      for (let d = 0; d < this.s.depth; d++) {
+        const next = [];
+        frontier.forEach(p => {
+          if (this.s.outgoing) OUT[p].forEach(t => { if (this.visible(t) || t === this.focus) { if (!ids.has(t)) { ids.add(t); next.push(t); } const k = p + "|" + t; if (!seen.has(k)) { seen.add(k); edges.push([p, t]); } } });
+          if (this.s.incoming) IN[p].forEach(t => { if (this.visible(t) || t === this.focus) { if (!ids.has(t)) { ids.add(t); next.push(t); } const k = t + "|" + p; if (!seen.has(k)) { seen.add(k); edges.push([t, p]); } } });
+        });
+        frontier = next;
+      }
+      if (this.s.neighbor) {
+        ids.forEach(a => OUT[a].forEach(b => { if (ids.has(b)) { const k = a + "|" + b; if (!seen.has(k)) { seen.add(k); edges.push([a, b]); } } }));
+      }
+    } else {
+      PATHS.forEach(p => { if (this.visible(p)) ids.add(p); });
+      ids.forEach(a => OUT[a].forEach(b => { if (ids.has(b)) edges.push([a, b]); }));
+      if (!this.s.showOrphans) {
+        const deg = new Set(); edges.forEach(([a, b]) => { deg.add(a); deg.add(b); });
+        ids = new Set([...ids].filter(p => deg.has(p)));
+      }
+    }
+    const spread = 30 * Math.sqrt(ids.size + 1);
+    this.nodes = [...ids].map(id => {
+      const o = keepPos && old.get(id);
+      if (o) return o;
+      const a = Math.random() * Math.PI * 2, r = spread * Math.sqrt(Math.random());
+      const an = this.s.clusters && !this.local ? this.anchor(PAGES[id].theme) : null, sc = an ? 0.35 : 1;
+      return {id, x: (an ? an.x : 0) + Math.cos(a) * r * sc, y: (an ? an.y : 0) + Math.sin(a) * r * sc, vx: 0, vy: 0, fixed: false};
+    });
+    if (this.local && this.focus) { const f = this.nodes.find(n => n.id === this.focus); if (f && !old.get(this.focus)) { f.x = 0; f.y = 0; } }
+    this.byId = new Map(this.nodes.map(n => [n.id, n]));
+    this.edges = edges.filter(([a, b]) => this.byId.has(a) && this.byId.has(b)).map(([a, b]) => ({s: this.byId.get(a), t: this.byId.get(b)}));
+    this.nodes.forEach(n => { n.deg = 0; n.nb = new Set(); });
+    this.edges.forEach(e => { e.s.deg++; e.t.deg++; e.s.nb.add(e.t); e.t.nb.add(e.s); });
+    this.recolor();
+    if (this.legend) this.drawLegend();
+    this.kick(1);
+  }
+  colorOf(id) {
+    if (this.s.colorBy === "theme") return themeColor(PAGES[id].theme);
+    for (const g of this.s.groups) { if (matchQuery(g.query, id)) return g.color; }
+    return null;
+  }
+  recolor() {
+    this.nodes.forEach(n => { n.color = this.colorOf(n.id); n.theme = PAGES[n.id].theme; n.hub = false; });
+    THEMES.forEach(t => this.nodes.filter(n => n.theme === t).sort((a, b) => b.deg - a.deg).slice(0, 2).forEach(n => { n.hub = true; }));
+  }
+  anchor(t) {
+    const i = THEMES.indexOf(t); if (i < 0) return null;
+    const a = -Math.PI / 2 + i * 2 * Math.PI / THEMES.length, R = 120 + 26 * Math.sqrt(this.nodes.length);
+    // 直立的窄螢幕（手機）把主題排成上下拉長的橢圓，圖才能放大填滿畫面
+    const s = this.w && this.h ? Math.min(1.7, Math.max(0.7, Math.sqrt(this.h / this.w))) : 1;
+    return {x: Math.cos(a) * R / s, y: Math.sin(a) * R * s};
+  }
+  drawLegend() {
+    const L = this.legend, cnt = {};
+    this.nodes.forEach(n => { const t = THEMES.includes(n.theme) ? n.theme : ""; cnt[t] = (cnt[t] || 0) + 1; });
+    L.hidden = this.s.colorBy !== "theme";
+    L.innerHTML = THEMES.map(t => `<button data-t="${esc(t)}" class="${this.focusTheme && this.focusTheme !== t ? "dim" : ""}" title="點一下只看這一群，再點一下還原"><i style="background:${themeColor(t)}"></i>${esc(t)}<small>${cnt[t] || 0}</small></button>`).join("") +
+      (cnt[""] ? `<button disabled><i style="background:var(--node)"></i>未歸類<small>${cnt[""]}</small></button>` : "");
+    L.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { this.focusTheme = this.focusTheme === b.dataset.t ? null : b.dataset.t; this.drawLegend(); this.redraw(); });
+  }
+  radius(n) { return (3.2 + Math.sqrt(n.deg) * 1.6) * this.s.nodeSize; }
+  // 畫在螢幕上的半徑：縮得很小時至少保留幾個像素，觸控螢幕再大一點
+  vr(n) { return Math.max(this.radius(n), (COARSE ? 3.5 : 2) / this.view.k); }
+  hulls() {
+    if (!(this.s.clusters && this.s.colorBy === "theme") || this.local) return [];
+    return THEMES.map(t => {
+      const m = this.nodes.filter(n => n.theme === t); if (!m.length) return null;
+      const cx = m.reduce((s, n) => s + n.x, 0) / m.length, cy = m.reduce((s, n) => s + n.y, 0) / m.length;
+      return {t, cx, cy, r: Math.max(...m.map(n => Math.hypot(n.x - cx, n.y - cy) + this.radius(n))) + 18};
+    }).filter(Boolean);
+  }
+  kick(a) { this.alpha = Math.max(this.alpha, a == null ? 0.6 : a); if (!this.running) { this.running = true; requestAnimationFrame(() => this.loop()); } }
+  tick() {
+    const N = this.nodes, a = this.alpha;
+    const repel = this.s.repel * 160, cen = this.s.center * 0.01, ls = this.s.linkStrength * 0.05, ld = this.s.linkDistance * 0.36;
+    for (let i = 0; i < N.length; i++) {
+      const p = N[i];
+      for (let j = i + 1; j < N.length; j++) {
+        const q = N[j]; let dx = q.x - p.x, dy = q.y - p.y; let d2 = dx * dx + dy * dy;
+        if (d2 < 1) { dx = Math.random() - .5; dy = Math.random() - .5; d2 = 1; }
+        if (d2 > 640000) continue;
+        const f = repel * a / d2, d = Math.sqrt(d2);
+        const fx = dx / d * f, fy = dy / d * f;
+        p.vx -= fx; p.vy -= fy; q.vx += fx; q.vy += fy;
+      }
+    }
+    this.edges.forEach(e => {
+      const dx = e.t.x - e.s.x, dy = e.t.y - e.s.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
+      const f = (d - ld) / d * ls * a;
+      const bs = e.t.deg / (e.s.deg + e.t.deg || 1);
+      e.s.vx += dx * f * bs; e.s.vy += dy * f * bs; e.t.vx -= dx * f * (1 - bs); e.t.vy -= dy * f * (1 - bs);
+    });
+    const clus = this.s.clusters && !this.local;
+    N.forEach(n => {
+      const an = clus ? this.anchor(n.theme) : null;
+      if (an) { n.vx += (an.x - n.x) * 0.035 * a; n.vy += (an.y - n.y) * 0.035 * a; }
+      else { n.vx -= n.x * cen * a; n.vy -= n.y * cen * a; }
+      if (n.fixed) { n.vx = 0; n.vy = 0; return; }
+      n.vx *= 0.6; n.vy *= 0.6;
+      const sp = Math.hypot(n.vx, n.vy); if (sp > 40) { n.vx *= 40 / sp; n.vy *= 40 / sp; }
+      n.x += n.vx; n.y += n.vy;
+    });
+    if (!this.drag) this.alpha *= 0.985; else this.alpha = Math.max(this.alpha, 0.25);
+  }
+  fit() {
+    if (!this.autoFit || !this.nodes.length || !this.w) return false;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    this.nodes.forEach(n => { const r = this.radius(n); x0 = Math.min(x0, n.x - r); y0 = Math.min(y0, n.y - r); x1 = Math.max(x1, n.x + r); y1 = Math.max(y1, n.y + r); });
+    // 主題圈和圈上的主題名也要在畫面內（名字大約 24px 高，換算成圖上的長度）
+    this.hulls().forEach(h => { x0 = Math.min(x0, h.cx - h.r); x1 = Math.max(x1, h.cx + h.r); y1 = Math.max(y1, h.cy + h.r); y0 = Math.min(y0, h.cy - h.r - 24 / this.view.k); });
+    const pad = this.local ? 50 : 40;
+    const k = Math.min((this.w - pad) / Math.max(1, x1 - x0), (this.h - pad) / Math.max(1, y1 - y0), this.local ? 1.4 : 1.6);
+    const t = {k: Math.max(0.05, k), x: (x0 + x1) / 2, y: (y0 + y1) / 2}, v = this.view, f = 0.12;
+    const moving = Math.abs(t.k - v.k) / v.k > 0.002 || Math.abs(t.x - v.x) * v.k > 0.5 || Math.abs(t.y - v.y) * v.k > 0.5;
+    v.k += (t.k - v.k) * f; v.x += (t.x - v.x) * f; v.y += (t.y - v.y) * f;
+    return moving;
+  }
+  loop() {
+    if (this.alpha > 0.004) this.tick();
+    if (this.fit()) this.pending = true;
+    this.draw();
+    if (this.alpha > 0.004 || this.drag || this.pending) { this.pending = false; requestAnimationFrame(() => this.loop()); }
+    else this.running = false;
+  }
+  redraw() { this.pending = true; if (!this.running) { this.running = true; requestAnimationFrame(() => this.loop()); } }
+  resize() {
+    const r = this.host.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    this.w = r.width; this.h = r.height;
+    this.canvas.width = Math.max(1, r.width * dpr); this.canvas.height = Math.max(1, r.height * dpr);
+    this.dpr = dpr; this.redraw();
+  }
+  toWorld(sx, sy) { return {x: (sx - this.w / 2) / this.view.k + this.view.x, y: (sy - this.h / 2) / this.view.k + this.view.y}; }
+  hit(sx, sy) {
+    const p = this.toWorld(sx, sy); let best = null, bd = Infinity;
+    this.nodes.forEach(n => { const d = Math.hypot(n.x - p.x, n.y - p.y), r = Math.max(this.vr(n) + 4 / this.view.k, (COARSE ? 18 : 6) / this.view.k); if (d < r && d < bd) { bd = d; best = n; } });
+    return best;
+  }
+  draw() {
+    const c = this.ctx, k = this.view.k, dpr = this.dpr;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.fillStyle = cssVar("--graph-bg"); c.fillRect(0, 0, this.w, this.h);
+    if (!this.nodes.length) { c.fillStyle = cssVar("--faint"); c.font = "13px sans-serif"; c.textAlign = "center"; c.fillText(this.local ? "開啟頁面後顯示" : "沒有符合的頁面", this.w / 2, this.h / 2); return; }
+    c.setTransform(dpr * k, 0, 0, dpr * k, dpr * (this.w / 2 - this.view.x * k), dpr * (this.h / 2 - this.view.y * k));
+    const hv = this.hover || (this.drag && this.drag.node), lineCol = cssVar("--line"), acc = cssVar("--accent");
+    let active = hv ? new Set([hv, ...hv.nb]) : null;
+    if (!active && this.focusTheme) active = new Set(this.nodes.filter(n => n.theme === this.focusTheme));
+    if (this.s.clusters && this.s.colorBy === "theme") {
+      this.hulls().forEach(({t, cx, cy, r}) => {
+        const col = themeColor(t), dim = this.focusTheme && this.focusTheme !== t;
+        c.globalAlpha = dim ? 0.03 : 0.1; c.fillStyle = col; c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill();
+        c.globalAlpha = dim ? 0.1 : 0.45; c.strokeStyle = col; c.lineWidth = 1.2 / k; c.stroke();
+        c.globalAlpha = dim ? 0.25 : 1; c.fillStyle = col; c.textAlign = "center"; c.textBaseline = "bottom";
+        c.font = "700 " + (17 / k) + "px -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif";
+        c.fillText(t, cx, cy - r - 4 / k);
+      });
+      c.globalAlpha = 1;
+    }
+    const lw = Math.max(0.6, 1 * this.s.lineSize) / Math.max(1, k * 0.6);
+    this.edges.forEach(e => {
+      const on = hv && (e.s === hv || e.t === hv);
+      c.globalAlpha = (hv && !on) || (active && !hv && !(active.has(e.s) && active.has(e.t))) ? 0.15 : 1;
+      c.strokeStyle = on ? acc : lineCol; c.lineWidth = on ? lw * 1.6 : lw;
+      c.beginPath(); c.moveTo(e.s.x, e.s.y); c.lineTo(e.t.x, e.t.y); c.stroke();
+      if (this.s.showArrow) {
+        const dx = e.t.x - e.s.x, dy = e.t.y - e.s.y, d = Math.hypot(dx, dy) || 1, r = this.radius(e.t);
+        const ux = dx / d, uy = dy / d, tx = e.t.x - ux * r, ty = e.t.y - uy * r, s = 4 + 2 * this.s.lineSize;
+        c.fillStyle = on ? acc : lineCol; c.beginPath(); c.moveTo(tx, ty);
+        c.lineTo(tx - ux * s - uy * s * .6, ty - uy * s + ux * s * .6); c.lineTo(tx - ux * s + uy * s * .6, ty - uy * s - ux * s * .6); c.fill();
+      }
+    });
+    const nodeCol = cssVar("--node");
+    this.nodes.forEach(n => {
+      c.globalAlpha = active && !active.has(n) ? 0.2 : 1;
+      c.fillStyle = (this.local && n.id === this.focus) || n === hv ? acc : (n.color || nodeCol);
+      c.beginPath(); c.arc(n.x, n.y, this.vr(n), 0, Math.PI * 2); c.fill();
+    });
+    // 標籤：縮放到一定程度才淡入（文字淡出門檻可調），滑鼠指著的節點與鄰居一直顯示
+    const thr = 0.85 * Math.pow(2, this.s.textFade * 0.5) * (this.local ? 0.7 : (this.s.clusters ? 1.6 : 1));
+    const base = Math.min(1, Math.max(0, (k - thr) / (thr * 0.6)));
+    c.textAlign = "center"; c.textBaseline = "top"; c.fillStyle = cssVar("--label");
+    const fs = Math.max(12 / Math.max(0.75, Math.min(k, 1.6)), (COARSE ? 11 : 10) / k);  // 螢幕上至少 10–11px
+    c.font = fs + "px -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif";
+    this.nodes.forEach(n => {
+      let al = active ? (active.has(n) ? 1 : base * 0.2) : base;
+      if (this.local && n.id === this.focus) al = Math.max(al, 0.9);
+      if (!this.local && n.hub && this.s.clusters && this.s.colorBy === "theme" && !(active && !active.has(n))) al = Math.max(al, 1);
+      if (al <= 0.02) return;
+      c.globalAlpha = al; c.fillText(baseName(n.id), n.x, n.y + this.vr(n) + 3 / k);
+    });
+    c.globalAlpha = 1;
+  }
+  bind() {
+    const cv = this.canvas;
+    const pos = e => { const r = cv.getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top}; };
+    cv.addEventListener("pointerdown", e => {
+      cv.setPointerCapture(e.pointerId); const p = pos(e); this.pointers.set(e.pointerId, p);
+      if (this.pointers.size === 2) { this.autoFit = false; const [a, b] = [...this.pointers.values()]; this.pinch = {d: Math.hypot(a.x - b.x, a.y - b.y), k: this.view.k}; this.drag = null; return; }
+      const n = this.hit(p.x, p.y);
+      this.drag = {node: n, sx: p.x, sy: p.y, vx: this.view.x, vy: this.view.y, moved: false};
+      if (n) { n.fixed = true; this.kick(0.3); }
+    });
+    cv.addEventListener("pointermove", e => {
+      const p = pos(e);
+      if (this.pointers.has(e.pointerId)) this.pointers.set(e.pointerId, p);
+      if (this.pinch && this.pointers.size === 2) { const [a, b] = [...this.pointers.values()]; this.view.k = Math.min(8, Math.max(0.05, this.pinch.k * Math.hypot(a.x - b.x, a.y - b.y) / this.pinch.d)); this.redraw(); return; }
+      const d = this.drag;
+      if (d) {
+        if (Math.hypot(p.x - d.sx, p.y - d.sy) > 3) d.moved = true;
+        if (d.node) { const w = this.toWorld(p.x, p.y); d.node.x = w.x; d.node.y = w.y; this.kick(0.3); }
+        else { this.autoFit = false; this.view.x = d.vx - (p.x - d.sx) / this.view.k; this.view.y = d.vy - (p.y - d.sy) / this.view.k; this.redraw(); }
+        return;
+      }
+      const n = this.hit(p.x, p.y);
+      if (n !== this.hover) { this.hover = n; cv.style.cursor = n ? "pointer" : "default"; this.redraw(); }
+    });
+    const up = e => {
+      this.pointers.delete(e.pointerId);
+      if (this.pinch) { if (this.pointers.size < 2) this.pinch = null; this.drag = null; return; }
+      const d = this.drag; this.drag = null;
+      if (d && d.node) { d.node.fixed = false; if (!d.moved && this.onOpen) this.onOpen(d.node.id); this.kick(0.2); }
+    };
+    cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+    cv.addEventListener("pointerleave", () => { if (!this.drag && this.hover) { this.hover = null; this.redraw(); } });
+    cv.addEventListener("wheel", e => {
+      e.preventDefault(); this.autoFit = false; const p = pos(e), before = this.toWorld(p.x, p.y);
+      this.view.k = Math.min(8, Math.max(0.05, this.view.k * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015))));
+      const after = this.toWorld(p.x, p.y); this.view.x += before.x - after.x; this.view.y += before.y - after.y; this.redraw();
+    }, {passive: false});
+  }
+  buildControls() {
+    const gear = document.createElement("button");
+    gear.className = "icon-btn graph-gear"; gear.title = "關係圖設定";
+    gear.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+    const panel = document.createElement("div"); panel.className = "graph-controls"; panel.hidden = true;
+    this.host.appendChild(gear); this.host.appendChild(panel);
+    gear.onclick = () => { panel.hidden = false; gear.hidden = true; };
+    this.panel = panel; this.gear = gear;
+    if (!this.local) { this.legend = document.createElement("div"); this.legend.className = "legend"; this.host.appendChild(this.legend); }
+    this.renderControls();
+  }
+  renderControls() {
+    const s = this.s, P = this.panel;
+    const sec = (id, title, body) => `<div class="gc-sec ${s.open[id] ? "" : "closed"}" data-sec="${id}"><div class="gc-title"><span class="chev">▼</span>${title}</div><div class="gc-body">${body}</div></div>`;
+    const tog = (key, label) => `<div class="gc-row"><span>${label}</span><label class="toggle"><input type="checkbox" data-k="${key}" ${s[key] ? "checked" : ""}><span></span></label></div>`;
+    const rng = (key, label, min, max, step) => `<div class="gc-row"><span>${label}</span><input type="range" data-k="${key}" min="${min}" max="${max}" step="${step}" value="${s[key]}"></div>`;
+    let filters = `<input class="search-box" data-k="search" placeholder="搜尋檔案…（可用 path:、file:、OR）" value="${esc(s.search)}">`;
+    if (this.local) filters += rng("depth", "深度", 1, 5, 1) + tog("incoming", "被引用（反向）") + tog("outgoing", "連出（正向）") + tog("neighbor", "鄰居之間的連結");
+    else filters += tog("showOrphans", "孤兒頁") + tog("showEntry", "入口頁（index、log、overview）");
+    const groups = `<div class="gc-row"><span>上色依據</span><div class="seg"><button data-cb="theme" class="${s.colorBy === "theme" ? "on" : ""}">主題</button><button data-cb="type" class="${s.colorBy !== "theme" ? "on" : ""}">資料夾</button></div></div>` +
+      (this.local ? "" : tog("clusters", "主題分群（底色＋名稱）")) +
+      `<div style="font-size:12px;color:var(--muted)">主題來自 overview「目前的主題」；下面的分組在「資料夾」模式使用。</div>` + s.groups.map((g, i) => `<div class="group-row"><input type="text" data-g="${i}" value="${esc(g.query)}" placeholder="例如 path:concepts"><input type="color" data-gc="${i}" value="${esc(g.color)}"><button class="icon-btn" data-gx="${i}" title="移除" style="width:22px;height:22px">✕</button></div>`).join("") + `<button class="btn" data-act="addgroup">新增分組</button>`;
+    const display = tog("showArrow", "箭頭") + rng("textFade", "文字淡出門檻", -3, 3, 0.1) + rng("nodeSize", "節點大小", 0.2, 4, 0.1) + rng("lineSize", "連線粗細", 0.2, 4, 0.1);
+    const forces = rng("center", "向心力", 0, 1, 0.01) + rng("repel", "排斥力", 0, 20, 0.5) + rng("linkStrength", "連結拉力", 0, 1, 0.01) + rng("linkDistance", "連結距離", 30, 500, 5);
+    P.innerHTML = `<div class="gc-head"><button class="icon-btn" data-act="reset" title="還原預設">↺</button><button class="icon-btn" data-act="close" title="關閉">✕</button></div>` +
+      sec("filters", "篩選", filters) + sec("groups", "分組", groups) + sec("display", "顯示", display) + sec("forces", "力學", forces);
+    P.querySelectorAll(".gc-title").forEach(t => t.onclick = () => { const id = t.parentNode.dataset.sec; s.open[id] = !s.open[id]; t.parentNode.classList.toggle("closed"); this.save(); });
+    P.querySelectorAll("[data-k]").forEach(inp => {
+      const k = inp.dataset.k;
+      const apply = () => {
+        s[k] = inp.type === "checkbox" ? inp.checked : (inp.type === "range" ? parseFloat(inp.value) : inp.value);
+        this.save();
+        if (["search", "showOrphans", "showEntry", "depth", "incoming", "outgoing", "neighbor"].includes(k)) this.rebuild(true);
+        else if (k === "clusters") { this.autoFit = true; this.kick(1); }
+        else if (["center", "repel", "linkStrength", "linkDistance"].includes(k)) this.kick(0.5);
+        else this.redraw();
+      };
+      inp.addEventListener("input", apply);
+    });
+    const regroup = () => { this.save(); this.recolor(); if (this.legend) this.drawLegend(); this.redraw(); };
+    P.querySelectorAll("[data-cb]").forEach(b => b.onclick = () => { s.colorBy = b.dataset.cb; regroup(); this.renderControls(); this.panel.hidden = false; });
+    P.querySelectorAll("[data-g]").forEach(inp => inp.addEventListener("input", () => { s.groups[+inp.dataset.g].query = inp.value; regroup(); }));
+    P.querySelectorAll("[data-gc]").forEach(inp => inp.addEventListener("input", () => { s.groups[+inp.dataset.gc].color = inp.value; regroup(); }));
+    P.querySelectorAll("[data-gx]").forEach(b => b.onclick = () => { s.groups.splice(+b.dataset.gx, 1); regroup(); this.renderControls(); });
+    P.querySelector('[data-act="addgroup"]').onclick = () => { s.groups.push({query: "", color: "#" + Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, "0")}); this.save(); this.renderControls(); };
+    P.querySelector('[data-act="close"]').onclick = () => { P.hidden = true; this.gear.hidden = false; };
+    P.querySelector('[data-act="reset"]').onclick = () => { const open = s.open; this.s = JSON.parse(JSON.stringify(this.base)); this.s.open = open; this.save(); this.renderControls(); this.rebuild(true); };
+  }
+}
+
+// ---------- 畫面 ----------
+const app = $("#app"), view = $("#view");
+let current = null, globalGraph = null, localGraph = null, rtab = "backlinks";
+
+function buildTree() {
+  const root = {dirs: {}, files: []};
+  PATHS.forEach(p => { const parts = p.split("/"); let n = root; parts.slice(0, -1).forEach(d => { n = n.dirs[d] = n.dirs[d] || {dirs: {}, files: []}; }); n.files.push(p); });
+  const closed = store.get("tree-closed", {});
+  const render = (n, prefix) => Object.keys(n.dirs).sort().map(d => {
+    const full = prefix + d;
+    return `<div class="tree-folder ${closed[full] ? "closed" : ""}" data-dir="${esc(full)}"><div class="row"><span class="chev">▼</span>${esc(d)}</div><div class="kids">${render(n.dirs[d], full + "/")}</div></div>`;
+  }).join("") + n.files.sort().map(p => `<div class="tree-file" data-path="${esc(p)}" title="${esc(PAGES[p].title)}">${esc(baseName(p))}</div>`).join("");
+  $("#files").innerHTML = render(root, "");
+  $("#files").onclick = e => {
+    const f = e.target.closest(".tree-file"); if (f) { go(f.dataset.path); return; }
+    const d = e.target.closest(".tree-folder > .row");
+    if (d) { const box = d.parentNode; box.classList.toggle("closed"); closed[box.dataset.dir] = box.classList.contains("closed"); store.set("tree-closed", closed); }
+  };
+}
+
+// 頁面切換自己記上一頁／下一頁；瀏覽器允許時也寫進瀏覽器歷史（#/路徑），手機的返回鍵和重新整理才會留在 Wiki 裡。
+// 嵌在別的頁面裡、瀏覽器不讓改歷史時，退回只用自己的紀錄
+let navStack = [], navPos = -1, useHist = false;
+const hashOf = (path, anchor) => "#" + (path === "!graph" ? "!graph" : "/" + encodeURI(path) + (anchor ? "::" + encodeURIComponent(anchor) : ""));
+function go(path, anchor, push) {
+  if (window.matchMedia("(max-width: 900px)").matches) app.classList.remove("show-left", "show-right");
+  if (path === "!graph") showGraph();
+  else { if (!PAGES[path]) path = HOME; showNote(path, anchor); }
+  if (push !== false) {
+    navStack = navStack.slice(0, navPos + 1); navStack.push([path, anchor]); navPos = navStack.length - 1;
+    try {
+      if (navPos === 0) { history.replaceState({wikiNav: 0}, "", hashOf(path, anchor)); useHist = true; }
+      else if (useHist) history.pushState({wikiNav: navPos}, "", hashOf(path, anchor));
+    } catch (e) { useHist = false; }
+  }
+  $("#nav-back").disabled = navPos <= 0; $("#nav-fwd").disabled = navPos >= navStack.length - 1;
+}
+function nav(step) {
+  const i = navPos + step; if (i < 0 || i >= navStack.length) return;
+  if (useHist) { history.go(step); return; }  // 交給 popstate 處理，和瀏覽器的返回鍵同一條路
+  navPos = i; go(navStack[i][0], navStack[i][1], false);
+}
+window.addEventListener("popstate", e => {
+  const i = e.state && e.state.wikiNav;
+  if (typeof i === "number" && navStack[i]) { navPos = i; go(navStack[i][0], navStack[i][1], false); }
+});
+function fromHash() {
+  let h = ""; try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) { h = ""; }
+  if (h === "!graph") return ["!graph", ""];
+  let p = h.startsWith("/") ? h.slice(1) : "", anchor = "";
+  if (p.includes("::")) [p, anchor] = p.split("::");
+  return [PAGES[p] ? p : HOME, anchor];
+}
+
+function showNote(p, anchor) {
+  current = p;
+  const pg = PAGES[p];
+  view.innerHTML = `<article class="note">${pg.html}</article>`;
+  const parts = p.split("/");
+  $("#crumbs").innerHTML = parts.slice(0, -1).map(esc).join(" / ") + (parts.length > 1 ? " / " : "") + "<b>" + esc(baseName(p)) + "</b>";
+  document.title = pg.title + " - LLM Wiki";
+  document.querySelectorAll(".tree-file").forEach(el => el.classList.toggle("active", el.dataset.path === p));
+  const act = document.querySelector(`.tree-file[data-path="${CSS.escape(p)}"]`);
+  if (act) { let f = act.parentNode.closest(".tree-folder"); while (f) { f.classList.remove("closed"); f = f.parentNode.closest(".tree-folder"); } act.scrollIntoView({block: "nearest"}); }
+  if (anchor) { const t = document.getElementById(anchor); if (t) t.scrollIntoView(); } else view.scrollTop = 0;
+  renderRight();
+  $("#local-title").textContent = "局部關係圖：" + baseName(p);
+  if (localGraph) localGraph.setFocus(p);
+  $("#rb-graph").classList.remove("active");
+}
+
+function showGraph() {
+  current = null;
+  view.innerHTML = '<div class="graph-host" id="global-host" style="position:absolute;inset:0"></div>';
+  $("#crumbs").innerHTML = "<b>關係圖</b>";
+  document.title = "關係圖 - LLM Wiki";
+  $("#rb-graph").classList.add("active");
+  globalGraph = new Graph($("#global-host"), {local: false, onOpen: p => go(p)});
+  globalGraph.rebuild(false);
+  renderRight();
+}
+
+function renderRight() {
+  document.querySelectorAll("[data-rtab]").forEach(b => b.classList.toggle("on", b.dataset.rtab === rtab));
+  const R = $("#rpane");
+  if (!current) { R.innerHTML = '<div class="empty">開啟頁面後顯示</div>'; return; }
+  const pg = PAGES[current];
+  if (rtab === "outline") {
+    R.innerHTML = pg.headings.length ? pg.headings.map(h => `<div class="outline-item" data-id="${esc(h.id)}" style="padding-left:${(h.level - 1) * 14 + 8}px">${esc(h.text)}</div>`).join("") : '<div class="empty">沒有標題</div>';
+    R.querySelectorAll(".outline-item").forEach(el => el.onclick = () => { const t = document.getElementById(el.dataset.id); if (t) t.scrollIntoView({behavior: "smooth"}); });
+    return;
+  }
+  const list = rtab === "backlinks" ? pg.backlinks : null;
+  if (rtab === "outgoing") {
+    const outs = [...OUT[current]].sort();
+    R.innerHTML = `<div class="bl-count"><span>連出的頁面</span><span>${outs.length}</span></div>` +
+      (outs.map(t => `<div class="bl-file"><div class="row" data-open="${esc(t)}">${esc(baseName(t))}<small style="color:var(--muted);font-weight:400;margin-left:6px">${IN[current].has(t) ? "互相" : ""}</small></div></div>`).join("") || '<div class="empty">沒有連出的頁面</div>');
+  } else {
+    const groups = new Map();
+    list.forEach(([src, ctx]) => { if (!groups.has(src)) groups.set(src, []); groups.get(src).push(ctx); });
+    const srcs = [...groups.keys()].sort();
+    R.innerHTML = `<div class="bl-count"><span>已連結的提及</span><span>${list.length}</span></div>` +
+      (srcs.map(src => `<div class="bl-file"><div class="row" data-toggle><span class="chev">▼</span><span data-open="${esc(src)}">${esc(baseName(src))}</span><small style="margin-left:auto;color:var(--muted);font-weight:400">${groups.get(src).length}</small></div>` +
+        groups.get(src).map(c => `<div class="ctx" data-open="${esc(src)}">${c}</div>`).join("") + "</div>").join("") || '<div class="empty">沒有其他頁面連到這裡</div>');
+    R.querySelectorAll(`.ctx a.internal-link[data-href="${CSS.escape(current)}"]`).forEach(a => a.classList.add("hl"));
+  }
+  R.onclick = e => {
+    const a = e.target.closest("a.internal-link"); if (a) return;
+    const t = e.target.closest("[data-toggle]");
+    if (t && !e.target.closest("[data-open]")) { t.parentNode.classList.toggle("closed"); return; }
+    const o = e.target.closest("[data-open]"); if (o) go(o.dataset.open);
+  };
+}
+
+// 內部連結：攔截點擊；滑鼠停留顯示頁面預覽
+document.addEventListener("click", e => {
+  const a = e.target.closest("a.internal-link"); if (!a) return;
+  e.preventDefault(); hidePreview(); go(a.dataset.href, a.dataset.anchor);
+});
+let pvTimer = null, pvEl = null, pvFor = null;
+function hidePreview() { clearTimeout(pvTimer); if (pvEl) { pvEl.remove(); pvEl = null; pvFor = null; } }
+document.addEventListener("mouseover", e => {
+  if (e.target.closest(".popover")) { clearTimeout(pvTimer); return; }
+  const a = e.target.closest("a.internal-link");
+  if (!a) { if (pvEl) { clearTimeout(pvTimer); pvTimer = setTimeout(hidePreview, 250); } return; }
+  if (pvFor === a) { clearTimeout(pvTimer); return; }
+  clearTimeout(pvTimer);
+  pvTimer = setTimeout(() => {
+    hidePreview(); const pg = PAGES[a.dataset.href]; if (!pg) return;
+    pvEl = document.createElement("div"); pvEl.className = "popover"; pvFor = a;
+    pvEl.innerHTML = `<div class="note">${pg.html}</div>`; document.body.appendChild(pvEl);
+    const r = a.getBoundingClientRect(), W = pvEl.offsetWidth, H = pvEl.offsetHeight;
+    let x = Math.min(window.innerWidth - W - 12, Math.max(12, r.left)), y = r.bottom + 6;
+    if (y + H > window.innerHeight - 12) y = Math.max(12, r.top - H - 6);
+    pvEl.style.left = x + "px"; pvEl.style.top = y + "px";
+  }, 350);
+});
+
+// 搜尋（左側欄）
+function doSearch(q) {
+  const box = $("#search-results"); q = q.trim();
+  if (!q) { box.innerHTML = ""; return; }
+  const lq = q.toLowerCase(), terms = lq.split(/\s+/).filter(Boolean);
+  const hitFiles = PATHS.filter(p => { const t = (PAGES[p].title + "\n" + p + "\n" + PAGES[p].text).toLowerCase(); return terms.every(w => t.includes(w)); });
+  const mark = s => { let h = esc(s); terms.forEach(w => { h = h.replace(new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), m => "<mark>" + m + "</mark>"); }); return h; };
+  box.innerHTML = `<div class="bl-count"><span>${hitFiles.length} 個檔案</span></div>` + hitFiles.map(p => {
+    const lines = PAGES[p].text.split("\n").filter(l => terms.some(w => l.toLowerCase().includes(w))).slice(0, 4);
+    return `<div class="result-file" data-open="${esc(p)}">${mark(baseName(p))}</div>` + lines.map(l => `<div class="result-line" data-open="${esc(p)}">${mark(l.trim().slice(0, 160))}</div>`).join("");
+  }).join("");
+}
+$("#search-input").addEventListener("input", e => doSearch(e.target.value));
+$("#search-results").onclick = e => { const o = e.target.closest("[data-open]"); if (o) go(o.dataset.open); };
+document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => openLeftTab(b.dataset.tab));
+function openLeftTab(t) {
+  app.classList.remove("left-collapsed");
+  document.querySelectorAll("[data-tab]").forEach(x => x.classList.toggle("on", x.dataset.tab === t));
+  $("#files").hidden = t !== "files"; $("#search").hidden = t !== "search";
+  if (t === "search") $("#search-input").focus();
+}
+document.querySelectorAll("[data-rtab]").forEach(b => b.onclick = () => { rtab = b.dataset.rtab; renderRight(); });
+
+// 快速切換
+let swSel = 0, swList = [];
+function fuzzy(q, s) { q = q.toLowerCase().replace(/\s+/g, ""); s = s.toLowerCase(); let i = 0, score = 0, last = -1; for (const ch of q) { const j = s.indexOf(ch, i); if (j < 0) return -1; score += j === last + 1 ? 2 : 1; last = j; i = j + 1; } return score - s.length * 0.01; }
+function openSwitcher() { $("#switcher").hidden = false; const i = $("#sw-input"); i.value = ""; fillSwitcher(""); i.focus(); }
+function closeSwitcher() { $("#switcher").hidden = true; }
+function fillSwitcher(q) {
+  swList = PATHS.map(p => ({p, s: q ? Math.max(fuzzy(q, baseName(p)) + 1, fuzzy(q, PAGES[p].title), fuzzy(q, p) - 0.5) : 0})).filter(x => x.s >= 0).sort((a, b) => b.s - a.s || a.p.localeCompare(b.p)).slice(0, 50);
+  swSel = 0; drawSwitcher();
+}
+function drawSwitcher() {
+  $("#sw-items").innerHTML = swList.map((x, i) => `<div class="it ${i === swSel ? "sel" : ""}" data-i="${i}">${esc(baseName(x.p))}<small>${esc(PAGES[x.p].title)}${x.p.includes("/") ? "　" + esc(x.p.split("/")[0]) : ""}</small></div>`).join("") || '<div class="empty">沒有符合的頁面</div>';
+  const s = $("#sw-items .sel"); if (s) s.scrollIntoView({block: "nearest"});
+}
+$("#sw-input").addEventListener("input", e => fillSwitcher(e.target.value));
+$("#sw-input").addEventListener("keydown", e => {
+  if (e.key === "ArrowDown") { swSel = Math.min(swList.length - 1, swSel + 1); drawSwitcher(); e.preventDefault(); }
+  else if (e.key === "ArrowUp") { swSel = Math.max(0, swSel - 1); drawSwitcher(); e.preventDefault(); }
+  else if (e.key === "Enter") { if (swList[swSel]) { closeSwitcher(); go(swList[swSel].p); } }
+  else if (e.key === "Escape") closeSwitcher();
+});
+$("#sw-items").onclick = e => { const it = e.target.closest(".it"); if (it) { closeSwitcher(); go(swList[+it.dataset.i].p); } };
+$("#switcher").onclick = e => { if (e.target.id === "switcher") closeSwitcher(); };
+
+// 按鈕與快捷鍵
+function toggleSide(which) {
+  const narrow = window.matchMedia("(max-width: 900px)").matches;
+  if (narrow) { app.classList.toggle("show-" + which); app.classList.remove("show-" + (which === "left" ? "right" : "left")); }
+  else {
+    app.classList.toggle(which + "-collapsed"); store.set(which + "-collapsed", app.classList.contains(which + "-collapsed"));
+    // 平板橫放寬度不夠三欄：打開一邊時收起另一邊
+    const other = which === "left" ? "right" : "left";
+    if (innerWidth <= 1200 && !app.classList.contains(which + "-collapsed")) app.classList.add(other + "-collapsed");
+  }
+}
+$("#rb-left").onclick = () => toggleSide("left");
+function closeSide(which) {
+  if (window.matchMedia("(max-width: 900px)").matches) app.classList.remove("show-" + which);
+  else { app.classList.add(which + "-collapsed"); store.set(which + "-collapsed", true); }
+}
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => closeSide(b.dataset.close));
+$("#scrim").onclick = () => app.classList.remove("show-left", "show-right");
+$("#hd-right").onclick = () => toggleSide("right");
+$("#rb-switch").onclick = openSwitcher;
+$("#rb-graph").onclick = () => go("!graph");
+$("#nav-back").onclick = () => nav(-1);
+$("#nav-fwd").onclick = () => nav(1);
+$("#rb-theme").onclick = () => {
+  const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+  document.documentElement.dataset.theme = dark ? "light" : "dark"; store.set("theme", document.documentElement.dataset.theme);
+  [globalGraph, localGraph].forEach(g => g && g.redraw());
+};
+document.addEventListener("keydown", e => {
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === "o") { e.preventDefault(); openSwitcher(); }
+  else if (mod && e.key.toLowerCase() === "g") { e.preventDefault(); go("!graph"); }
+  else if (e.altKey && e.key === "ArrowLeft") { e.preventDefault(); nav(-1); }
+  else if (e.altKey && e.key === "ArrowRight") { e.preventDefault(); nav(1); }
+  else if (mod && e.shiftKey && e.key.toLowerCase() === "f") { e.preventDefault(); openLeftTab("search"); }
+  else if (e.key === "Escape") { closeSwitcher(); hidePreview(); app.classList.remove("show-left", "show-right"); }
+});
+
+// 啟動
+(function init() {
+  const th = store.get("theme", null); if (th) document.documentElement.dataset.theme = th;
+  // 平板橫放（901–1200px）三欄太擠，沒有使用者設定時左側欄預設收起
+  if (store.get("left-collapsed", innerWidth > 900 && innerWidth <= 1200)) app.classList.add("left-collapsed");
+  if (store.get("right-collapsed", false)) app.classList.add("right-collapsed");
+  buildTree();
+  const B = DATA.build || {};
+  if (B.time) {
+    const src = (B.branch || "?") + " @ " + (B.commit || "?") + (B.dirty ? "（含未提交修改）" : "");
+    const tag = $("#build-tag");
+    tag.textContent = "唯讀｜" + B.short;
+    tag.title = "這是唯讀副本。建置：" + B.time + "（台北時間）\n來源：" + src;
+    // 觸控裝置沒有滑鼠提示：點一下切換顯示分支與 commit
+    tag.style.cursor = "pointer";
+    tag.onclick = () => { tag.textContent = tag.textContent.startsWith("唯讀｜" + B.short) ? (B.branch || "?") + " @ " + (B.commit || "?") + (B.dirty ? "＋" : "") : "唯讀｜" + B.short; };
+    $("#build-info").textContent = "建置 " + B.time + "\n來源 " + src;
+    $("#build-info").style.whiteSpace = "pre-line";
+  }
+  localGraph = new Graph($("#local-host"), {local: true, onOpen: p => go(p)});
+  window.addEventListener("hashchange", () => {
+    const [p, a] = fromHash(), cur = navStack[navPos] || [];
+    if (p === cur[0] && (a || "") === (cur[1] || "")) return;  // 返回鍵已經由 popstate 處理
+    go(p, a);
+  });
+  const [p, a] = fromHash(); go(p, a);
+})();
+</script>
+</body>
+</html>
